@@ -1,10 +1,50 @@
 import _ from 'lodash';
 import { spawn } from 'child_process';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { Readable } from 'stream';
 import { TypedError } from 'typed-error';
 
+import { rootMountPoint } from './constants';
 import { exec } from './fs-utils';
 import log from './supervisor-console';
+
+export type IPTablesBackend = 'nft' | 'legacy';
+
+/**
+ * Detects the iptables backend the host OS uses, so the supervisor rules end up
+ * in the same tables as the balenaEngine ones and are visible to the host OS.
+ * Kernels with PREEMPT_RT, for instance, do not have the legacy tables.
+ *
+ * The host OS iptables is a link to xtables-nft-multi or xtables-legacy-multi.
+ * If it cannot be read, use nft only if the kernel has no legacy tables.
+ */
+export async function detectBackend(
+	hostRoot = rootMountPoint,
+	legacyTablesPath = '/proc/net/ip_tables_names',
+): Promise<IPTablesBackend> {
+	try {
+		const target = await fs.readlink(path.join(hostRoot, 'usr/sbin/iptables'));
+		return path.basename(target).includes('nft') ? 'nft' : 'legacy';
+	} catch {
+		try {
+			await fs.access(legacyTablesPath);
+			return 'legacy';
+		} catch {
+			return 'nft';
+		}
+	}
+}
+
+let backend: Promise<IPTablesBackend> | undefined;
+
+async function iptablesCmd(family: 4 | 6, suffix = ''): Promise<string> {
+	backend ??= detectBackend().then((b) => {
+		log.info(`Using the iptables ${b} backend`);
+		return b;
+	});
+	return `ip${family === 6 ? '6' : ''}tables-${await backend}${suffix}`;
+}
 
 export class IPTablesRuleError extends TypedError {
 	public constructor(
@@ -175,7 +215,7 @@ const iptablesRestoreAdaptor: RuleAdaptor = async (
 			return;
 		}
 
-		const cmd = family === 'v6' ? 'ip6tables-restore' : 'iptables-restore';
+		const cmd = await iptablesCmd(family === 'v6' ? 6 : 4, '-restore');
 		await new Promise<string>((resolve, reject) => {
 			const args = ['--noflush', '--verbose'];
 
@@ -321,10 +361,8 @@ export async function getRulePosition(
 	ruleMatch: string,
 	family: 4 | 6,
 ): Promise<number> {
-	const cmd = `ip${
-		family === 6 ? '6' : ''
-	}tables -L ${chain} -n --line-numbers`;
 	try {
+		const cmd = `${await iptablesCmd(family)} -L ${chain} -n --line-numbers`;
 		const { stdout, stderr } = await exec(cmd);
 		if (stderr) {
 			throw new StdError(stderr);

@@ -104,7 +104,9 @@ RUN apk add --update --no-cache \
 	# eMudhra mitigation
 	'ca-certificates-bundle>=20261020-r0'
 
-# Iptables should be pinned to 1.8.9 (legacy) as balenaOS still uses iptables-legacy
+# Iptables is pinned to 1.8.9, which provides both the legacy and the nft
+# backends. The supervisor uses the same backend as the host OS (see
+# src/lib/iptables.ts), which is iptables-legacy on most balenaOS devices
 RUN apk add --update --no-cache \
 	--repository=http://dl-cdn.alpinelinux.org/alpine/v3.18/main \
 	iptables~=1.8.9 \
