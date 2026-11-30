@@ -1,4 +1,22 @@
 - commits:
+    - subject: Do not treat 304 as errors when no cache is available
+      hash: e75e2c512cb76f5a2494f6cf9789c253e73474d6
+      body: >
+        304 status is used as load management from the API for frozen, deleted
+
+        devices. Failing on a 304 puts more load on the backend. Instead of
+
+        that, just skip the emitting of the target state and wait for the next
+        poll
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+  version: 20.0.12
+  title: ""
+  date: 2026-11-30T14:19:27.168Z
+- commits:
     - subject: Remove unused target state check when pinning device
       hash: 182bb3d14537022422e185b1d8c0d357ed056776
       body: |
