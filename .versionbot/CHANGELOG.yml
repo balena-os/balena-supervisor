@@ -1,4 +1,52 @@
 - commits:
+    - subject: Only report device tags after provisioning
+      hash: 995c18445153baadef48e6937352062ed5a0c4cc
+      body: |
+        Tags initialization could trigger a report to the API on startup, and
+        PATCH /v2/device/tags could trigger one at any time, both before the
+        device was provisioned. Tags initialization now only loads the stored
+        tags, and reporting starts from the API binder once provisioning has
+        completed. Until then, tags set through the device API are only stored.
+
+        The configuration used for reporting is now read when reporting starts
+        instead of at initialization, so it reflects the provisioned device.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+    - subject: Reject POST /v1/update before the device is provisioned
+      hash: f55845e113ccd7c0ae513b0fe085f99351fbdb90
+      body: |
+        The device API starts before provisioning completes, and an update
+        request would fetch the target state from the API using an unregistered
+        device key. Return an error (503) until the device is ready for updates.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+    - subject: Do not stream logs to the API before provisioning
+      hash: e864a1d229c7f9e17f9d001372a470cadcffa480
+      body: |
+        The uuid and device API key are generated locally before the device is
+        provisioned, so the balena log backend was configured at startup and
+        tried to open the log stream with a key unknown to the API. Only pass
+        the key to the backend for a provisioned device, so the backend waits
+        for the `deviceProvisioned` event before connecting.
+
+        Also fall back to the API endpoint in the `deviceProvisioned` handler
+        when no logs endpoint is configured, which previously would have kept
+        the backend from ever connecting.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+  version: 20.0.13
+  title: ""
+  date: 2026-12-01T13:46:46.364Z
+- commits:
     - subject: Do not treat 304 as errors when no cache is available
       hash: e75e2c512cb76f5a2494f6cf9789c253e73474d6
       body: >
