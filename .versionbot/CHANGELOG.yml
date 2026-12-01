@@ -1,4 +1,32 @@
 - commits:
+    - subject: Fix purge or restart failing when another one pre-empts it
+      hash: 5f3be69af2d99f87945120f7d9a481e2462e374a
+      body: |
+        A purge or restart that arrived while another was in progress failed
+        with "Cannot read properties of null (reading 'local')". doPurge and
+        doRestart cleared the shared intermediate target in a `finally` that
+        ran after withExclusiveApply had released the exclusive lock, so the
+        pre-empted call set it to null while the call that replaced it was
+        still using it.
+
+        The pre-empted call also carried on with its remaining phases after
+        being aborted, because applyTarget returns normally on abort, and
+        could report "Purged data" for a purge that never removed volumes.
+
+        Clear the intermediate target inside the exclusive callback, and stop
+        a pre-empted purge or restart at the next phase boundary with an
+        error.
+      footer:
+        Change-type: patch
+        change-type: patch
+        Signed-off-by: Sam Duffield <sam.duffield@balena.io>
+        signed-off-by: Sam Duffield <sam.duffield@balena.io>
+      author: Sam Duffield
+      nested: []
+  version: 20.0.14
+  title: ""
+  date: 2026-12-01T22:16:50.791Z
+- commits:
     - subject: Only report device tags after provisioning
       hash: 995c18445153baadef48e6937352062ed5a0c4cc
       body: |
