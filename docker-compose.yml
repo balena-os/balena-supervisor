@@ -2,7 +2,8 @@ version: "2.3"
 
 # Common configuration for services using the helios image
 x-helios-service: &helios-service
-  image: ghcr.io/balena-io/helios:0.29.13
+  # [TEST] helios PR 202 head, not a release
+  image: ghcr.io/balena-io/helios:build-f03cdf0ca39af14900a83704b2aac07c5d8773ab
   restart: always
   # required to distinguish between stderr/stdout, the supervisor defaults to true
   tty: false
