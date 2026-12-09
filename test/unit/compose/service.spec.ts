@@ -1061,14 +1061,18 @@ describe('compose/service: unit tests', () => {
 					source: '/etc/ssl/certs',
 					target: '/host/ssl/certs',
 					readOnly: true,
-					bind: { propagation: 'rslave' },
 				},
 				{
 					type: 'bind',
 					source: '/usr/share/ca-certificates',
 					target: '/usr/share/ca-certificates',
 					readOnly: true,
-					bind: { propagation: 'rslave' },
+				},
+				{
+					type: 'bind',
+					source: '/usr/share/ca-certificates/balena',
+					target: '/usr/share/ca-certificates/balena',
+					readOnly: true,
 				},
 				{
 					type: 'bind',
@@ -1125,14 +1129,18 @@ describe('compose/service: unit tests', () => {
 						Source: '/etc/ssl/certs',
 						Target: '/host/ssl/certs',
 						ReadOnly: true,
-						BindOptions: { Propagation: 'rslave' },
 					},
 					{
 						Type: 'bind',
 						Source: '/usr/share/ca-certificates',
 						Target: '/usr/share/ca-certificates',
 						ReadOnly: true,
-						BindOptions: { Propagation: 'rslave' },
+					},
+					{
+						Type: 'bind',
+						Source: '/usr/share/ca-certificates/balena',
+						Target: '/usr/share/ca-certificates/balena',
+						ReadOnly: true,
 					},
 					{
 						Type: 'bind',
