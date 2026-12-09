@@ -1,4 +1,20 @@
 - commits:
+    - subject: Remove rslave propagation from ca-certificates feature mounts
+      hash: ce81ccef7408ef0c040412904006a86f31e59093
+      body: |
+        rslave propagation is too broad and unnecessary, since changes to the
+        host certificates require a container restart anyway. Leave propagation
+        private and mount /usr/share/ca-certificates/balena read-only
+        explicitly so the writable submount is not exposed.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+  version: 20.1.1
+  title: ""
+  date: 2026-12-09T21:24:36.666Z
+- commits:
     - subject: Add io.balena.features.ca-certificates feature label
       hash: 06ab038888d3781024d30ee67848295f5763ed22
       body: |
