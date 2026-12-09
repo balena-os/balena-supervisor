@@ -428,14 +428,14 @@ export async function addFeaturesFromLabels(
 		},
 		'io.balena.features.ca-certificates': () => {
 			// Mount the directory rather than the bundle file so the container
-			// follows changes to the bundle, and use rslave propagation so the
-			// container follows mounts on top of /etc/ssl/certs on the host
+			// follows changes to the bundle. Propagation is left private so
+			// mounts the host creates later (e.g. over /etc/ssl/certs) are not
+			// propagated into the container with their read-write flags.
 			service.config.volumes.push({
 				type: 'bind',
 				source: '/etc/ssl/certs',
 				target: '/host/ssl/certs',
 				readOnly: true,
-				bind: { propagation: 'rslave' },
 			} as LongBind);
 			// Entries in /etc/ssl/certs are absolute symlinks into this directory
 			service.config.volumes.push({
@@ -443,7 +443,15 @@ export async function addFeaturesFromLabels(
 				source: '/usr/share/ca-certificates',
 				target: '/usr/share/ca-certificates',
 				readOnly: true,
-				bind: { propagation: 'rslave' },
+			} as LongBind);
+			// The host mounts a writable directory from the state partition here.
+			// The read-only flag above does not cover submounts on engines without
+			// recursive read-only support, so mount it read-only explicitly
+			service.config.volumes.push({
+				type: 'bind',
+				source: '/usr/share/ca-certificates/balena',
+				target: '/usr/share/ca-certificates/balena',
+				readOnly: true,
 			} as LongBind);
 			// Long syntax binds are passed to the engine as Mounts, which fail
 			// if the source does not exist rather than creating it
