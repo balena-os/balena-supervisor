@@ -1,4 +1,20 @@
 - commits:
+    - subject: Apply request scope to volumes removed by cleanup-volumes
+      hash: 580ce324ec98a275df5ac39bec783c3e46367c90
+      body: |
+        Protect all target state volumes regardless of the request scope and
+        only remove volumes that belong to apps in scope of the request.
+      footer:
+        See: https://claude.ai/security/findings/find_01GZvqBm1Zfg3cKvRAeXgvW5
+        see: https://claude.ai/security/findings/find_01GZvqBm1Zfg3cKvRAeXgvW5
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+      nested: []
+  version: 20.1.2
+  title: ""
+  date: 2026-12-10T17:50:32.170Z
+- commits:
     - subject: Remove rslave propagation from ca-certificates feature mounts
       hash: ce81ccef7408ef0c040412904006a86f31e59093
       body: |
