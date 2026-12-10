@@ -120,7 +120,7 @@ class VolumeImpl implements Volume {
 		return `${appId}_${name}`;
 	}
 
-	private static deconstructDockerName(name: string): {
+	public static deconstructDockerName(name: string): {
 		name: string;
 		appId: number;
 	} {
