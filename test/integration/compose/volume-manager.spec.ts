@@ -326,6 +326,41 @@ describe('compose/volume-manager', () => {
 			]);
 		});
 
+		it('only removes volumes accepted by the isRemovable predicate', async () => {
+			const inScope = Volume.generateDockerName(111, 'data');
+			const otherApp = Volume.generateDockerName(222, 'data');
+			const referenced = Volume.generateDockerName(111, 'referenced');
+			await Promise.all(
+				[inScope, otherApp, referenced, 'extra-firmware'].map((Name) =>
+					docker.createVolume({ Name }),
+				),
+			);
+
+			await volumeManager.removeOrphanedVolumes([referenced], (name) => {
+				try {
+					return Volume.deconstructDockerName(name).appId === 111;
+				} catch {
+					return false;
+				}
+			});
+
+			const remaining = ((await docker.listVolumes()).Volumes ?? []).map(
+				(v) => v.Name,
+			);
+			expect(remaining).to.have.members([
+				otherApp,
+				referenced,
+				'extra-firmware',
+			]);
+
+			// Cleanup
+			await Promise.all(
+				[otherApp, referenced, 'extra-firmware'].map((n) =>
+					docker.getVolume(n).remove(),
+				),
+			);
+		});
+
 		it('keeps overlay extension volumes that have no container references', async () => {
 			await Promise.all([
 				docker.createVolume({

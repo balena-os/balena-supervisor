@@ -540,18 +540,30 @@ router.get('/v2/device/vpn', async (_req, res) => {
 
 router.get('/v2/cleanup-volumes', async (req: AuthorizedRequest, res) => {
 	const targetState = await applicationManager.getTargetApps();
-	const referencedVolumes = Object.values(targetState)
-		// if this app isn't in scope of the request, do not cleanup it's volumes
-		.filter((app) => req.auth.isScoped({ apps: [app.id] }))
-		.flatMap((app) => {
-			const [release] = Object.values(app.releases);
-			// Return a list of the volume names
-			return Object.keys(release?.volumes ?? {}).map((volumeName) =>
-				Volume.generateDockerName(app.id, volumeName),
-			);
-		});
+	// Every volume in the target state is protected, regardless of the
+	// scope of the request
+	const referencedVolumes = Object.values(targetState).flatMap((app) => {
+		const [release] = Object.values(app.releases);
+		// Return a list of the volume names
+		return Object.keys(release?.volumes ?? {}).map((volumeName) =>
+			Volume.generateDockerName(app.id, volumeName),
+		);
+	});
 
-	await volumeManager.removeOrphanedVolumes(referencedVolumes);
+	// Only volumes belonging to an app in the scope of the request may be
+	// removed. Volumes not owned by any app (e.g. system volumes) can only
+	// be removed by a global request, as an empty app list is only in
+	// scope of global keys.
+	const isRemovable = (volumeName: string) => {
+		try {
+			const { appId } = Volume.deconstructDockerName(volumeName);
+			return req.auth.isScoped({ apps: [appId] });
+		} catch {
+			return req.auth.isScoped({ apps: [] });
+		}
+	};
+
+	await volumeManager.removeOrphanedVolumes(referencedVolumes, isRemovable);
 	res.json({
 		status: 'success',
 	});

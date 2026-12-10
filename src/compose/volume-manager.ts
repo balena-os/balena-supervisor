@@ -108,6 +108,8 @@ export async function createFromPath(
 
 export async function removeOrphanedVolumes(
 	referencedVolumes: string[],
+	// Optionally restrict which volumes may be removed by name
+	isRemovable: (volumeName: string) => boolean = () => true,
 ): Promise<void> {
 	// Iterate through every container, and track the
 	// references to a volume
@@ -130,7 +132,8 @@ export async function removeOrphanedVolumes(
 		.value();
 	const volumeNames = (dockerVolumes.Volumes ?? [])
 		.filter((v) => v.Labels?.['io.balena.image.class'] !== 'overlay')
-		.map((v) => v.Name);
+		.map((v) => v.Name)
+		.filter(isRemovable);
 
 	const volumesToRemove = _.difference(
 		volumeNames,
