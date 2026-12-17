@@ -22,6 +22,7 @@ export const initialised = _.once(async () => {
 
 const BALENA_FIREWALL_CHAIN = 'BALENA-FIREWALL';
 const BALENA_SUPERVISOR_CHAIN = 'BALENA-SUPERVISOR';
+const DOCKER_USER_CHAIN = 'DOCKER-USER';
 
 const prepareChain: iptables.Rule[] = [
 	{
@@ -272,15 +273,14 @@ export const applyFirewallMode = async function applyFirewallMode(
 		);
 
 		// Get position of BALENA-SUPERVISOR rule in the DOCKER-USER chain
-		const balenaSupervisorChainIsSet =
-			(await iptables.getRulePosition(
-				'DOCKER-USER',
-				BALENA_SUPERVISOR_CHAIN,
-				4,
-			)) > 0;
+		const balenaSupervisorPosition = await iptables.getRulePosition(
+			DOCKER_USER_CHAIN,
+			BALENA_SUPERVISOR_CHAIN,
+			4,
+		);
 
 		// get an adaptor to manipulate iptables rules...
-		const ruleAdaptor = iptables.getDefaultRuleAdaptor();
+		const ruleAdaptor = iptables.getDefaultRuleAdaptor([DOCKER_USER_CHAIN]);
 
 		// configure the BALENA-FIREWALL chain...
 		await iptables
@@ -331,11 +331,20 @@ export const applyFirewallMode = async function applyFirewallMode(
 								target: 'REJECT',
 							}),
 					)
-					.forChain('DOCKER-USER', (chain) => {
-						// Add the supervisor chain if not added
-						if (!balenaSupervisorChainIsSet) {
+					.forChain(DOCKER_USER_CHAIN, (chain) => {
+						// The jump must be the first rule so it is not shadowed by
+						// docker's default RETURN rule. Move it if it is elsewhere.
+						if (balenaSupervisorPosition !== 1) {
+							if (balenaSupervisorPosition > 1) {
+								chain.addRule({
+									action: iptables.RuleAction.Delete,
+									target: BALENA_SUPERVISOR_CHAIN,
+									family: 4,
+								});
+							}
 							chain.addRule({
-								action: iptables.RuleAction.Append,
+								action: iptables.RuleAction.Insert,
+								id: 1,
 								target: BALENA_SUPERVISOR_CHAIN,
 								family: 4,
 							});

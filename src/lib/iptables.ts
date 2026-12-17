@@ -66,11 +66,24 @@ export interface TableBuilder {
  * @export
  * @returns {RuleAdaptor}
  */
-export function getDefaultRuleAdaptor(): RuleAdaptor {
-	return iptablesRestoreAdaptor;
+export function getDefaultRuleAdaptor(
+	externalChains: string[] = [],
+): RuleAdaptor {
+	return (rules) => iptablesRestoreAdaptor(rules, externalChains);
 }
 
-export function convertToRestoreRulesFormat(rules: Rule[]): string {
+/**
+ * Converts the rules to `iptables-restore` format. Chains are declared in the
+ * output unless they are builtin or listed in `externalChains`. Declaring an
+ * existing chain empties it under `--noflush`, so chains that are not managed
+ * by the caller must be passed as `externalChains`.
+ */
+export function convertToRestoreRulesFormat(
+	rules: Rule[],
+	externalChains: string[] = [],
+): string {
+	const undeclaredChains = ['INPUT', 'FORWARD', 'OUTPUT', ...externalChains];
+
 	const iptablesRestore = ['# iptables-restore -- Balena Firewall'];
 
 	// build rules for each table we have rules for...
@@ -83,10 +96,7 @@ export function convertToRestoreRulesFormat(rules: Rule[]): string {
 		// define our chains for this table...
 		for (const chain of tables[table]!.map((rule) => rule.chain).filter(
 			($chain, index, self) => {
-				if (
-					$chain === undefined ||
-					['INPUT', 'FORWARD', 'OUTPUT'].includes($chain)
-				) {
+				if ($chain === undefined || undeclaredChains.includes($chain)) {
 					return false;
 				}
 
@@ -160,13 +170,15 @@ export function convertToRestoreRulesFormat(rules: Rule[]): string {
  *
  *
  * @param {Rule[]} rules
+ * @param {string[]} externalChains chains that exist already and must not be declared
  */
-const iptablesRestoreAdaptor: RuleAdaptor = async (
+const iptablesRestoreAdaptor = async (
 	rules: Rule[],
+	externalChains: string[],
 ): Promise<void> => {
 	const rulesFiles = _.mapValues(
 		Object.groupBy(rules, (rule) => `v${rule.family}`),
-		(ruleset) => convertToRestoreRulesFormat(ruleset!),
+		(ruleset) => convertToRestoreRulesFormat(ruleset!, externalChains),
 	);
 
 	// run the iptables-restore command...
@@ -314,8 +326,10 @@ async function applyRules(rules: Rule | Rule[], adaptor: RuleAdaptor) {
 	await adaptor(processedRules);
 }
 
-class StdError extends TypedError {}
-
+/**
+ * Returns the position of the first rule in `chain` matching `ruleMatch`, or -1
+ * if there is no such rule or the chain could not be listed.
+ */
 export async function getRulePosition(
 	chain: string,
 	ruleMatch: string,
@@ -324,23 +338,23 @@ export async function getRulePosition(
 	const cmd = `ip${
 		family === 6 ? '6' : ''
 	}tables -L ${chain} -n --line-numbers`;
+	let result: { stdout: string; stderr: string };
 	try {
-		const { stdout, stderr } = await exec(cmd);
-		if (stderr) {
-			throw new StdError(stderr);
-		}
-		const line = stdout.split('\n').find((l) => l.includes(ruleMatch));
-		if (!line) {
-			return -1;
-		}
-		return parseInt(line.split(' ')[0], 10);
+		result = await exec(cmd);
 	} catch (e: unknown) {
 		log.error(
-			`Received ${
-				e instanceof StdError ? 'stderr' : 'error'
-			} querying iptables ${chain} chain:`,
+			`Received error querying iptables ${chain} chain:`,
 			(e as Error).message ?? e ?? 'Unknown error',
 		);
 		return -1;
 	}
+	const { stdout, stderr } = result;
+	if (stderr) {
+		log.warn(`Received stderr querying iptables ${chain} chain:`, stderr);
+	}
+	const line = stdout.split('\n').find((l) => l.includes(ruleMatch));
+	if (!line) {
+		return -1;
+	}
+	return parseInt(line.split(' ')[0], 10);
 }
