@@ -52,7 +52,7 @@ services:
       - DBUS_SYSTEM_BUS_ADDRESS=unix:path=/host/run/dbus/system_bus_socket
       # Needed for locks and balenahup. This needs to match the path
       # used for the `runtime` volume
-      - BALENA_HOST_RUNTIME_DIR=/tmp
+      - BALENA_HOST_RUNTIME_DIR=/tmp/balena-supervisor
       # Only send error logs to dashboard
       - BALENA_LOGS_LEVEL=error
     volumes:
@@ -64,7 +64,7 @@ services:
       # the target state
       - state:/local/helios
       # Runtime directory. Data here does not persist after reboots
-      - runtime:/tmp/run
+      - /tmp/balena-supervisor:/tmp/run
 
   # The service below relays requests between tcp port 48484 and the socket exposed by
   # the core-next service
@@ -76,7 +76,8 @@ services:
     depends_on:
       - core
     volumes:
-      - runtime:/tmp/run
+      # give the service access to the socket on /tmp/run/helios.sock
+      - /tmp/balena-supervisor:/tmp/run
     environment:
       # Socat errors are not really useful, don't send them to the dashboard
       - BALENA_LOGS_LEVEL=none
@@ -94,12 +95,6 @@ volumes:
       # the cache version, can be bumped to force re-creation of the volume
       # on a new release
       io.balena.private.version: "1"
-  runtime:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: /tmp
 
 networks:
   # Use the 10.114.X range for the default network to minimize the probability
