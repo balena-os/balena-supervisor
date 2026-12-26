@@ -42,7 +42,7 @@ const HOST_SERVICES = [
 
 function messageFieldToString(entry: JournalRow['MESSAGE']): string | null {
 	if (Array.isArray(entry)) {
-		return String.fromCharCode(...entry);
+		return Buffer.from(entry).toString('utf8');
 	} else if (typeof entry === 'string') {
 		return entry;
 	} else {
